@@ -33,7 +33,7 @@ function badge(text, ok) {
 async function blobToDataUrl(b) {
   return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
 }
-const assetUrl = id => '/_blob/' + id;
+let assetUrl = id => '/_blob/' + id;
 
 async function upload(blob) { return (await assets.upload(blob)).id; }
 
@@ -148,10 +148,72 @@ export function active() { return started; }
 export function queue() { schedule(); }
 export function remove(id) { if (started) { deleted.add(id); schedule(); } }
 
+// --- Team website mode (Cloudflare): same calls, answered by the site's own API. ---
+async function webCall(method, path, body, type) {
+  const r = await fetch(path, { method, body, headers: body ? { 'Content-Type': type || 'application/json' } : {}, credentials: 'same-origin' });
+  if (r.status === 401) { showLogin(); throw Object.assign(new Error('Signed out'), { code: 'signed_out' }); }
+  if (!r.ok && r.status !== 204) { let m = ''; try { m = (await r.json()).error } catch {} throw Object.assign(new Error(m || 'Server error ' + r.status), { code: 'http_' + r.status }); }
+  return r;
+}
+function webAdapters(name) {
+  const db = { collection: () => ({
+    doc: id => ({
+      set: rec => webCall('PUT', '/api/team/projects/' + encodeURIComponent(id), JSON.stringify(rec)),
+      delete: () => webCall('DELETE', '/api/team/projects/' + encodeURIComponent(id)),
+    }),
+    onSnapshot(cb, onErr) {
+      let ver = '', stopped = false, failures = 0;
+      const tick = async () => {
+        if (stopped) return;
+        try {
+          const r = await webCall('GET', '/api/team/projects' + (ver ? '?since=' + ver : ''));
+          failures = 0;
+          if (r.status !== 204) { const d = await r.json(); ver = String(d.version); await cb({ docs: d.projects.map(x => ({ id: x.id, data: () => x.data })) }); }
+        } catch (e) { if (e.code === 'signed_out') { stopped = true; return; } if (++failures === 3) onErr?.(e); }
+        setTimeout(tick, document.hidden ? 20000 : 5000);
+      };
+      tick();
+      return () => { stopped = true; };
+    },
+  }) };
+  const assets = {
+    upload: async blob => ({ id: (await (await webCall('POST', '/api/team/files', blob, blob.type || 'application/octet-stream')).json()).id }),
+    delete: id => webCall('DELETE', '/api/team/files/' + encodeURIComponent(id)),
+  };
+  const user = { id: async () => name, profiles: async ids => Object.fromEntries(ids.map(i => [i, { name: i }])) };
+  return { db, assets, user };
+}
+function showLogin() {
+  if (document.getElementById('teamLogin')) return;
+  const wrap = document.createElement('div');
+  wrap.id = 'teamLogin';
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:rgba(18,40,32,.72);padding:16px';
+  wrap.innerHTML = '<form style="background:#fff;color:#1d2b22;border-radius:12px;padding:24px;width:min(360px,100%);display:grid;gap:12px;font:15px system-ui,sans-serif"><h2 style="margin:0;font-size:20px">Forma Takeoff Studio</h2><p style="margin:0;color:#556">Sign in with your name and the team passcode.</p><label style="display:grid;gap:4px">Your name<input name="name" required maxlength="40" autocomplete="name" style="padding:10px;border:1px solid #bbb;border-radius:8px;font:inherit"></label><label style="display:grid;gap:4px">Team passcode<input name="passcode" type="password" required autocomplete="current-password" style="padding:10px;border:1px solid #bbb;border-radius:8px;font:inherit"></label><p class="err" style="margin:0;color:#a33;min-height:1em"></p><button style="padding:11px;border:0;border-radius:8px;background:#244d3a;color:#fff;font:600 15px system-ui">Sign in</button></form>';
+  document.body.appendChild(wrap);
+  const f = wrap.querySelector('form');
+  try { f.name.value = localStorage.getItem('forma-team-name') || ''; } catch {}
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const err = f.querySelector('.err'); err.textContent = '';
+    const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: f.name.value, passcode: f.passcode.value }) }).catch(() => null);
+    if (r?.ok) { try { localStorage.setItem('forma-team-name', f.name.value.trim()); } catch {} location.reload(); return; }
+    try { err.textContent = (await r.json()).error; } catch { err.textContent = 'Could not reach the server. Try again.'; }
+  };
+}
+
 export async function start(hooks) {
   api = hooks;
-  if (!window.claude || typeof window.claude.use !== 'function') return;
-  [db, assets, user] = await Promise.all(['db', 'assets', 'user'].map(n => window.claude.use(n).catch(() => null)));
+  if (!window.claude || typeof window.claude.use !== 'function') {
+    let r = null;
+    try { r = await fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' }); } catch { return; }
+    if (r.status === 401) { showLogin(); badge('Team workspace: sign in to see the team’s projects.', false); return; }
+    if (!r.ok || !(r.headers.get('content-type') || '').includes('application/json')) return; // local server: browser only
+    const name = (await r.json()).name;
+    ({ db, assets, user } = webAdapters(name));
+    assetUrl = id => '/api/team/files/' + id;
+  } else {
+    [db, assets, user] = await Promise.all(['db', 'assets', 'user'].map(n => window.claude.use(n).catch(() => null)));
+  }
   if (!db) { badge('Team workspace: not available here. Sign in to Claude and open the shared link.', false); return; }
   canWrite = !!assets;
   if (!canWrite) badge('Team workspace: view only. Ask the owner for access that lets you use the page.', false);
