@@ -460,3 +460,14 @@ Build/publish with the installed Sites workflow. Production audience must remain
 - Find doors now joins a door's leaf to its arc when they meet a few pixels apart (CAD drawings often stop short). Where the closed leaf and the open leaf both start at the hinge, the end that sits on a wall is the strike. This finds a door drawn about 50 degrees open that was skipped before, and draws it on the right side.
 - Sheets read before this version are read once more when you run Find doors (choose the same PDF), so they use the newest finder. Cancel keeps the doors found so far.
 - Printed door labels the AI reads show on the plan in orange. A label no longer changes a door by itself, because the AI can misread or invent label text. Click a label, check the printed text, and type it exactly as printed. The nearest door within 6 feet takes that type and width.
+
+## Version 78 — drag, add and remove corners on traced lines and areas
+- **Select a traced line or area** (Select tool, or click it in the list). Its corners show as white dots.
+- **Drag a corner** to move it. The quantity and the label change as you drag. Ctrl+Z puts it back.
+- **Double-click a corner** to remove it. A line keeps at least 2 corners, an area at least 3.
+- **Double-click a side** to add a corner there. Double-click inside an area does nothing.
+- **Cut-out lines** (✂) can be dragged, but corners cannot be added or removed. Redraw the line to change them.
+- **Printed-dimension lines** (cabinet runs, room baseboard, AI-accepted lines) keep the footage they were read with. An edit adds or subtracts the change in length.
+- **Room outlines** are closed loops. Drag the closing corner to move the whole outline; it cannot be removed.
+- Measured lines and areas recalculate from their corners at the sheet's scale.
+- Checks: `node --test` runs 99 tests, including the corner geometry in `tests/vertex.test.mjs`.
