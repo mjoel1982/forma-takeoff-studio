@@ -471,3 +471,10 @@ Build/publish with the installed Sites workflow. Production audience must remain
 - **Room outlines** are closed loops. Drag the closing corner to move the whole outline; it cannot be removed.
 - Measured lines and areas recalculate from their corners at the sheet's scale.
 - Checks: `node --test` runs 99 tests, including the corner geometry in `tests/vertex.test.mjs`.
+
+## Version 79 — scale presets and Windows / Walls categories
+
+- **Scale presets:** the "Apply preset" button now uses the preset chosen beside it: ¼″, ⅛″, 3/16″, ⅜″, ½″, ¾″ or 1″ = 1′. Each preset sets feet per pixel to `(1 / paper inches per foot) / pixels per paper inch`. Existing ¼″ projects keep their saved scale source name. Applying a preset to a sheet that is already scaled asks first, because it recalculates that sheet's measurements.
+- **Categories:** Windows and Walls are added to the category list and get their own colors. Bid-summary grouping leaves them under "Other" until a trade grouping is chosen.
+- **Module split:** the preset math lives in `public/scale-presets.mjs`. The existing `public/scale.mjs` (printed-scale check) is unchanged.
+- **Tests:** `node --test` runs 104 tests, all passing (`tests/scale-presets.test.mjs` adds 5).
