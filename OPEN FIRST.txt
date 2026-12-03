@@ -1,0 +1,11 @@
+Forma Takeoff Studio transfer
+
+This ZIP contains the current local app source, including in-progress edits, the demo plan, the tests, and the original handoff notes. The notes under docs/handoff describe the original delivery. Use this ZIP's source as the current working copy.
+
+On Windows, extract the ZIP, install Node.js 22 or newer if needed, then double-click start-forma.cmd. The app opens at http://localhost:5180. If port 5180 is already in use by Forma, open that address in your usual browser.
+
+The OpenAI key is separate. Manual tools work without it. For AI on another machine, follow README.md to configure the key on that machine.
+
+Existing jobs, imported plans, and estimates are saved in the browser. Use Forma's Backup and Restore backup buttons to transfer jobs separately. On the same computer, use the original browser profile and http://localhost:5180 to access its saved jobs.
+
+To hand this to Claude, upload the ZIP or give Claude Code access to the extracted folder. Ask it to read this note and README.md and run node --test before making changes. This is a private local build. Cloud storage can hold the ZIP. Running the app on cloud hosting requires a separate deployment with private sign-in.

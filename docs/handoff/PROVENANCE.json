@@ -1,0 +1,22 @@
+{
+  "prepared": "2026-11-07",
+  "project": "Forma Takeoff Studio / Plan Takeoff App",
+  "source_included": "Sites version 13 tracked files",
+  "sites_project_id": "appgprj_6ad99a0592c481918516aecd75cc6280",
+  "sites_commit": "c5f0d2b4720913dfb77b7747f530f9b02dce16a6",
+  "replit_id": "2889d0fd-b10c-403b-8b3b-0b6414cd311d",
+  "replit_revision_reported": "d48e629",
+  "replit_source_included": false,
+  "customer_data_included": false,
+  "secrets_included": false,
+  "verification": [
+    "4 mocked server tests passed",
+    "public/app.js syntax check passed"
+  ],
+  "limitations": [
+    "Not a full data backup",
+    "Latest Replit tests not rerun",
+    "No paid AI request",
+    "No full conversation export"
+  ]
+}
