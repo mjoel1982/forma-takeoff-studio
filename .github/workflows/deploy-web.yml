@@ -1,0 +1,51 @@
+# Deploys the team website to Cloudflare. Run it from the Actions tab
+# ("Deploy team website" → Run workflow). Needs the repository secrets listed
+# in web/DEPLOY.md.
+name: Deploy team website
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['public/**', 'web/**', 'server/**']
+concurrency: deploy-web
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Wrangler
+        run: npm install --no-save wrangler@4.20.0
+      - name: Create the database and file storage if they are missing
+        working-directory: web
+        run: |
+          W=../node_modules/.bin/wrangler
+          ID=$($W d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s).find(d=>d.name==="forma-takeoff");console.log(x?x.uuid:"")})')
+          if [ -z "$ID" ]; then
+            $W d1 create forma-takeoff
+            ID=$($W d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{console.log(JSON.parse(s).find(d=>d.name==="forma-takeoff").uuid)})')
+          fi
+          sed -i "s/REPLACE_WITH_D1_DATABASE_ID/$ID/" wrangler.toml
+          $W r2 bucket list | grep -q 'forma-takeoff-files' || $W r2 bucket create forma-takeoff-files
+          $W d1 execute forma-takeoff --remote --file schema.sql
+      - name: Deploy
+        working-directory: web
+        run: ../node_modules/.bin/wrangler deploy
+      - name: Set secrets
+        working-directory: web
+        env:
+          TEAM_PASSCODE: ${{ secrets.TEAM_PASSCODE }}
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          W=../node_modules/.bin/wrangler
+          printf '%s' "$TEAM_PASSCODE" | $W secret put TEAM_PASSCODE
+          printf '%s' "$SESSION_SECRET" | $W secret put SESSION_SECRET
+          if [ -n "$OPENAI_API_KEY" ]; then printf '%s' "$OPENAI_API_KEY" | $W secret put OPENAI_API_KEY; fi
