@@ -17,7 +17,19 @@ const names = new Map();    // user id -> display name
 const strip = p => { const { _team, ...rest } = p; return rest; };
 const bodyOf = p => JSON.stringify({ ...strip(p), sheets: p.sheets.map(({ image, ...s }) => s) });
 
-async function dataUrlToBlob(u) { return (await fetch(u)).blob(); }
+// Decoded in place: the shared link's page may not fetch data: URLs.
+function dataUrlToBlob(u) {
+  const i = u.indexOf(','), head = u.slice(5, i), type = head.split(';')[0] || 'application/octet-stream';
+  const raw = head.includes(';base64') ? atob(u.slice(i + 1)) : decodeURIComponent(u.slice(i + 1));
+  const bytes = new Uint8Array(raw.length); for (let k = 0; k < raw.length; k++) bytes[k] = raw.charCodeAt(k);
+  return new Blob([bytes], { type });
+}
+// Shows the team connection state on screen so problems are visible.
+function badge(text, ok) {
+  let el = document.getElementById('teamState');
+  if (!el) { el = document.createElement('div'); el.id = 'teamState'; el.style.cssText = 'margin-top:10px;font-size:12px;line-height:1.35;padding:6px 8px;border-radius:6px'; document.querySelector('.rail-foot')?.appendChild(el); }
+  el.textContent = text; el.style.background = ok ? '#d9f2a6' : '#f6d7c3'; el.style.color = '#1d2b22';
+}
 async function blobToDataUrl(b) {
   return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
 }
@@ -31,7 +43,7 @@ async function pushProject(p) {
   if (p._team?.hash === body && rec && rec.updatedAt === p._team.at) return false;
   const sheets = { ...(rec?.sheets || {}) };
   for (const s of p.sheets) {
-    if (!sheets[s.id] && typeof s.image === 'string' && s.image.startsWith('data:')) sheets[s.id] = await upload(await dataUrlToBlob(s.image));
+    if (!sheets[s.id] && typeof s.image === 'string' && s.image.startsWith('data:')) sheets[s.id] = await upload(dataUrlToBlob(s.image));
   }
   for (const id of Object.keys(sheets)) if (!p.sheets.some(s => s.id === id)) delete sheets[id];
   const json = await upload(new Blob([body], { type: 'application/json' }));
@@ -64,7 +76,9 @@ async function syncNow() {
   syncing = true;
   try {
     let n = 0;
-    for (const p of api.projects()) { try { if (await pushProject(p)) n++; } catch (e) { api.status('Team save failed for “' + p.name + '”: ' + (e?.message || e?.code || 'error') + '. It is still saved on this browser.'); } }
+    let failed = '';
+    for (const p of api.projects()) { try { if (await pushProject(p)) n++; } catch (e) { failed = (e?.code || '') + ' ' + (e?.message || String(e)); api.status('Team save failed for “' + p.name + '”: ' + failed + '. It is still saved on this browser.'); } }
+    badge(failed ? 'Team: save failed (' + failed.trim().slice(0, 80) + ')' : 'Team workspace: connected', !failed);
     for (const [id] of remote) {
       if (!api.projects().some(p => p.id === id) && !pending.has(id) && deleted.has(id)) { await db.collection(COLLECTION).doc(id).delete().catch(() => {}); remote.delete(id); }
     }
@@ -138,8 +152,9 @@ export async function start(hooks) {
   api = hooks;
   if (!window.claude || typeof window.claude.use !== 'function') return;
   [db, assets, user] = await Promise.all(['db', 'assets', 'user'].map(n => window.claude.use(n).catch(() => null)));
-  if (!db) return;
+  if (!db) { badge('Team workspace: not available here. Sign in to Claude and open the shared link.', false); return; }
   canWrite = !!assets;
+  if (!canWrite) badge('Team workspace: view only. Ask the owner for access that lets you use the page.', false);
   me = user ? await user.id().catch(() => null) : null;
   started = true;
   api.status('Connecting to the team workspace…');
@@ -150,7 +165,8 @@ export async function start(hooks) {
     db.collection(COLLECTION).onSnapshot(async snap => {
       await onRecords(snap.docs);
       if (!done) { done = true; clearTimeout(t); resolve(true); }
-    }, err => { if (!done) { done = true; clearTimeout(t); resolve(null); } api.status('Team workspace unavailable (' + (err?.code || 'error') + '). Projects stay on this browser.'); });
+    }, err => { if (!done) { done = true; clearTimeout(t); resolve(null); } badge('Team: could not load (' + (err?.code || 'error') + ')', false); api.status('Team workspace unavailable (' + (err?.code || 'error') + '). Projects stay on this browser.'); });
   });
-  if (first) { api.status('Team workspace connected'); schedule(); }
+  if (first) { api.status('Team workspace connected'); if (canWrite) badge('Team workspace: connected', true); schedule(); }
+  else badge('Team: no answer from the team storage. Reload the page.', false);
 }

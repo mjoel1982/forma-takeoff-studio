@@ -1,7 +1,7 @@
 export {};
 import {moveVertex,insertVertex,removeVertex,nearestSide,editedQty,isClosedLoop,MIN_POINTS} from "./vertex.mjs?v=82";
 import {presetScale,presetSource,presetName,SCALE_PRESETS} from "./scale-presets.mjs?v=83";
-import * as team from "./team.mjs?v=85";
+import * as team from "./team.mjs?v=86";
 import {compactText,parseDoorSchedules,parseSchedules,doorRows,findTags,suggestSheets,reconcile,doorListCsv} from "./schedule.mjs?v=54";
 import {wallLines,roomBaseboard,floorBaseboard} from "./rooms.mjs?v=62";
 import {checkScale,feetPerPixel,scaleLabel} from "./scale.mjs?v=54";
