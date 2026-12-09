@@ -734,7 +734,7 @@ $('findCabs')&&($('findCabs').onclick=async()=>{const project=p();if(!project?.s
   [...c.children].filter(x=>!slotOf(x)&&x!==c.firstElementChild).forEach(x=>c.appendChild(x))}
  // the floating tool bar can be dragged by its grip; double-click the grip to put it back
  const ft=$('floatTools'),grip=document.createElement('div');grip.className='ftGrip';grip.title='Drag to move the tool bar · double-click to put it back';grip.textContent='⋮⋮';ft.prepend(grip);
- const place=()=>{if(st.ft){ft.style.left=st.ft[0]+'px';ft.style.top=st.ft[1]+'px';ft.style.transform='none'}else{ft.style.left=ft.style.top=ft.style.transform=''}};place();
+ const narrow=()=>matchMedia('(max-width:700px)').matches;const place=()=>{const host=ft.parentElement?.getBoundingClientRect();if(st.ft&&!narrow()&&host&&host.width>0&&(st.ft[0]+120>host.width||st.ft[1]+30>host.height)){delete st.ft;keep()}if(st.ft&&!narrow()){ft.style.left=st.ft[0]+'px';ft.style.top=st.ft[1]+'px';ft.style.transform='none'}else{ft.style.left=ft.style.top=ft.style.transform=''}};place();addEventListener('resize',place);new ResizeObserver(place).observe(ft.parentElement);
  grip.onpointerdown=e=>{e.preventDefault();const host=ft.parentElement.getBoundingClientRect(),r=ft.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top;grip.setPointerCapture(e.pointerId);
   grip.onpointermove=m=>{const x=Math.max(0,Math.min(host.width-r.width,m.clientX-host.left-dx)),y=Math.max(0,Math.min(host.height-30,m.clientY-host.top-dy));st.ft=[Math.round(x),Math.round(y)];place()};
   grip.onpointerup=()=>{grip.onpointermove=grip.onpointerup=null;keep()}};
